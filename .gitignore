@@ -1,0 +1,31 @@
+# Project-specific ignores only — common patterns in ~/.claude/shared/gitignore_global
+# .env* repeated here as a backstop: the global file is on Google Drive and is silently skipped if Drive isn't available
+.env*
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+# EAS credentials download (keystore + passwords) — never commit
+credentials.json
+credentials/
+
+# Metro
+.metro-health-check*
+
+example
+
+# generated native folders
+/ios
+/android
