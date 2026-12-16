@@ -130,6 +130,6 @@ The global `~/.claude/CLAUDE.md` assumes Next.js + rs7-shared / nextjs-shared. *
   its first release, point it at
   `https://github.com/richardstuart007/rs7-bridgeschool-native/releases/latest/download/rs7BridgeSchool.apk`
   — changed in a session opened in rs7-dashboard, not here.
-- **Expo SDK patch update** (seen 2026-12-17 in the Expo CLI): expo 58.0.26 → ~58.1.4, plus 9 other
-  packages. Check with `npx expo install --check`, update with `npx expo install --fix` (ask
-  first), then a new development build.
+- **Unused template packages** (`@expo/ui`, `expo-glass-effect`, `expo-symbols`, `expo-image`,
+  `expo-web-browser`, `expo-device`) are not used in `src/` — clear them out together as one task
+  (user, 2026-12-17; the expo-web-browser plugin line in app.json goes with it).
