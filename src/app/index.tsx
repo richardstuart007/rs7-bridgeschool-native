@@ -2,15 +2,16 @@
 //  1) DESCRIPTION
 //    ReferencesScreen — the app's home screen: the catalogue's videos and PDFs grouped by
 //    author, one ListBox per author (heading wh_title, authors A–Z) holding one ReferenceRow
-//    each, in catalogue order. Tapping a saved video opens the Player and a saved PDF opens in
-//    the phone's PDF viewer; tapping an unsaved one downloads it (with progress) first. Saved
-//    files can be removed. Below the list, the installed app version; on Android, an update
-//    banner above the list when a newer release exists.
+//    each, in catalogue order. A row's Download button saves it (with progress); once saved,
+//    Play opens a video in the Player, Open opens a PDF in the phone's PDF viewer, and Remove
+//    deletes it. Below the list, the installed app version; on Android, an update banner above
+//    the list when a newer release exists.
 //
 //  2) NOTES
 //    Saved state is re-read from the phone every time the screen comes into focus, because
 //    files can be deleted outside the app.
-//    State maps are keyed by rf_desc (unique per catalogue rule).
+//    State maps are keyed by rf_desc (unique per catalogue rule), so several downloads can run
+//    at once. Download never opens the file.
 //    The newer-release check runs once when the screen first mounts (Android only); any
 //    failure simply means no banner.
 //    An rf_who missing from WHO still gets its own group, headed with the rf_who itself, so
@@ -20,6 +21,8 @@
 //    2026-10-24 — version footer; Android update banner opening the Update help screen
 //    2026-12-22 — was VideosScreen; videos and PDFs (REFERENCES) grouped by author in ListBoxes
 //                 of ReferenceRows; a PDF opens in the phone's PDF viewer
+//    2026-12-22 — row buttons: handlePress → handleDownload (download only, never opens) and
+//                 handleOpen (Play / Open); download-failed message no longer says "tap to retry"
 //==============================================================================================
 
 import { useCallback, useEffect, useState } from 'react'
@@ -34,7 +37,7 @@ import { APP_FONTS, REFERENCES, WHO } from '@/constants'
 import { downloadReference, isReferenceSaved, openSavedPdf, removeSavedReference } from '@/savedReferences'
 import type { table_Reference } from '@/types'
 
-const DOWNLOAD_FAILED_MESSAGE = 'Download failed — tap to retry'
+const DOWNLOAD_FAILED_MESSAGE = 'Download failed — try again'
 const PDF_OPEN_FAILED_MESSAGE = 'Could not open — is a PDF viewer installed?'
 
 export default function ReferencesScreen() {
@@ -76,38 +79,35 @@ export default function ReferencesScreen() {
   }
 
   //----------------------------------------------------------------------------------------------
-  //  handlePress — plays a saved video / opens a saved PDF; otherwise downloads it first
-  //  Params:  reference — the tapped catalogue entry
+  //  handleDownload — downloads a reference to the phone (with progress); never opens it, so
+  //  several downloads can run at once
+  //  Params:  reference — the catalogue entry whose Download was tapped
   //----------------------------------------------------------------------------------------------
-  async function handlePress(reference: table_Reference): Promise<void> {
+  async function handleDownload(reference: table_Reference): Promise<void> {
     const { rf_desc } = reference
     setErrorByDesc(prev => withoutKey(prev, rf_desc))
     try {
-      const saved = await isReferenceSaved(reference)
-      if (!saved) {
-        setProgressByDesc(prev => ({ ...prev, [rf_desc]: 0 }))
-        await downloadReference(reference, fraction => {
-          setProgressByDesc(prev => ({ ...prev, [rf_desc]: fraction }))
-        })
-        setSavedByDesc(prev => ({ ...prev, [rf_desc]: true }))
-      }
+      setProgressByDesc(prev => ({ ...prev, [rf_desc]: 0 }))
+      await downloadReference(reference, fraction => {
+        setProgressByDesc(prev => ({ ...prev, [rf_desc]: fraction }))
+      })
+      setSavedByDesc(prev => ({ ...prev, [rf_desc]: true }))
     } catch (error) {
       console.error('Download failed, nothing saved: ' + (error as Error).message)
       setErrorByDesc(prev => ({ ...prev, [rf_desc]: DOWNLOAD_FAILED_MESSAGE }))
-      return
     } finally {
       setProgressByDesc(prev => withoutKey(prev, rf_desc))
     }
-    await openReference(reference)
   }
 
   //----------------------------------------------------------------------------------------------
-  //  openReference — opens a saved reference: a video in the Player, a PDF in the phone's
+  //  handleOpen — opens a saved reference: a video in the Player, a PDF in the phone's
   //  PDF viewer (shows a row message when no viewer can open it)
-  //  Params:  reference — the saved catalogue entry
+  //  Params:  reference — the saved catalogue entry whose Play / Open was tapped
   //----------------------------------------------------------------------------------------------
-  async function openReference(reference: table_Reference): Promise<void> {
+  async function handleOpen(reference: table_Reference): Promise<void> {
     const { rf_desc, rf_type } = reference
+    setErrorByDesc(prev => withoutKey(prev, rf_desc))
     if (rf_type === 'youtube') {
       openPlayer(rf_desc)
       return
@@ -161,7 +161,8 @@ export default function ReferencesScreen() {
               isSaved={row.isSaved}
               progress={row.progress}
               errorMessage={row.errorMessage}
-              onPress={() => handlePress(row.reference)}
+              onDownload={() => handleDownload(row.reference)}
+              onOpen={() => handleOpen(row.reference)}
               onRemove={() => handleRemove(row.reference)}
             />
           ))}

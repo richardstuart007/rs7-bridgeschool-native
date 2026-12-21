@@ -2,7 +2,7 @@
   "expo": {
     "name": "rs7 Bridge School",
     "slug": "rs7-bridgeschool-native",
-    "version": "1.0.1",
+    "version": "1.0.8",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "rs7bridgeschoolnative",
