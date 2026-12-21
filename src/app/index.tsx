@@ -1,9 +1,11 @@
 //==============================================================================================
 //  1) DESCRIPTION
-//    VideosScreen — the app's home screen: one VideoRow per catalogue video. Tapping a saved
-//    video opens the Player; tapping an unsaved one downloads it (with progress) and then
-//    opens the Player. Saved videos can be removed. Below the list, the installed app
-//    version; on Android, an update banner above the list when a newer release exists.
+//    ReferencesScreen — the app's home screen: the catalogue's videos and PDFs grouped by
+//    author, one ListBox per author (heading wh_title, authors A–Z) holding one ReferenceRow
+//    each, in catalogue order. Tapping a saved video opens the Player and a saved PDF opens in
+//    the phone's PDF viewer; tapping an unsaved one downloads it (with progress) first. Saved
+//    files can be removed. Below the list, the installed app version; on Android, an update
+//    banner above the list when a newer release exists.
 //
 //  2) NOTES
 //    Saved state is re-read from the phone every time the screen comes into focus, because
@@ -11,25 +13,31 @@
 //    State maps are keyed by rf_desc (unique per catalogue rule).
 //    The newer-release check runs once when the screen first mounts (Android only); any
 //    failure simply means no banner.
+//    An rf_who missing from WHO still gets its own group, headed with the rf_who itself, so
+//    a catalogue row is never hidden.
 //
 //  3) CHANGE HISTORY
 //    2026-10-24 — version footer; Android update banner opening the Update help screen
+//    2026-12-22 — was VideosScreen; videos and PDFs (REFERENCES) grouped by author in ListBoxes
+//                 of ReferenceRows; a PDF opens in the phone's PDF viewer
 //==============================================================================================
 
 import { useCallback, useEffect, useState } from 'react'
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 
+import ListBox from '@/components/ListBox'
+import ReferenceRow from '@/components/ReferenceRow'
 import UpdateBanner from '@/components/UpdateBanner'
-import VideoRow from '@/components/VideoRow'
 import { appVersion, isNewerVersion, latestReleaseVersion } from '@/appVersion'
-import { VIDEOS } from '@/constants'
-import { downloadVideo, isVideoSaved, removeSavedVideo } from '@/savedVideos'
+import { APP_FONTS, REFERENCES, WHO } from '@/constants'
+import { downloadReference, isReferenceSaved, openSavedPdf, removeSavedReference } from '@/savedReferences'
 import type { table_Reference } from '@/types'
 
 const DOWNLOAD_FAILED_MESSAGE = 'Download failed — tap to retry'
+const PDF_OPEN_FAILED_MESSAGE = 'Could not open — is a PDF viewer installed?'
 
-export default function VideosScreen() {
+export default function ReferencesScreen() {
   const [savedByDesc, setSavedByDesc] = useState<Record<string, boolean>>({})
   const [progressByDesc, setProgressByDesc] = useState<Record<string, number>>({})
   const [errorByDesc, setErrorByDesc] = useState<Record<string, string>>({})
@@ -55,64 +63,86 @@ export default function VideosScreen() {
   )
 
   //----------------------------------------------------------------------------------------------
-  //  refreshSaved — reads from the phone which catalogue videos are saved
+  //  refreshSaved — reads from the phone which catalogue videos and PDFs are saved
   //----------------------------------------------------------------------------------------------
   async function refreshSaved(): Promise<void> {
     try {
       const saved: Record<string, boolean> = {}
-      for (const video of VIDEOS) saved[video.rf_desc] = await isVideoSaved(video.rf_desc)
+      for (const reference of REFERENCES) saved[reference.rf_desc] = await isReferenceSaved(reference)
       setSavedByDesc(saved)
     } catch (error) {
-      console.error('Saved videos could not be checked: ' + (error as Error).message)
+      console.error('Saved files could not be checked: ' + (error as Error).message)
     }
   }
 
   //----------------------------------------------------------------------------------------------
-  //  handlePress — plays a saved video; otherwise downloads it, then plays it
-  //  Params:  video — the tapped catalogue entry
+  //  handlePress — plays a saved video / opens a saved PDF; otherwise downloads it first
+  //  Params:  reference — the tapped catalogue entry
   //----------------------------------------------------------------------------------------------
-  async function handlePress(video: table_Reference): Promise<void> {
-    const { rf_desc } = video
+  async function handlePress(reference: table_Reference): Promise<void> {
+    const { rf_desc } = reference
     setErrorByDesc(prev => withoutKey(prev, rf_desc))
     try {
-      const saved = await isVideoSaved(rf_desc)
-      if (saved) {
-        openPlayer(rf_desc)
-        return
+      const saved = await isReferenceSaved(reference)
+      if (!saved) {
+        setProgressByDesc(prev => ({ ...prev, [rf_desc]: 0 }))
+        await downloadReference(reference, fraction => {
+          setProgressByDesc(prev => ({ ...prev, [rf_desc]: fraction }))
+        })
+        setSavedByDesc(prev => ({ ...prev, [rf_desc]: true }))
       }
-      setProgressByDesc(prev => ({ ...prev, [rf_desc]: 0 }))
-      await downloadVideo(video, fraction => {
-        setProgressByDesc(prev => ({ ...prev, [rf_desc]: fraction }))
-      })
-      setSavedByDesc(prev => ({ ...prev, [rf_desc]: true }))
-      openPlayer(rf_desc)
     } catch (error) {
-      console.error('Video download failed, nothing saved: ' + (error as Error).message)
+      console.error('Download failed, nothing saved: ' + (error as Error).message)
       setErrorByDesc(prev => ({ ...prev, [rf_desc]: DOWNLOAD_FAILED_MESSAGE }))
+      return
     } finally {
       setProgressByDesc(prev => withoutKey(prev, rf_desc))
     }
+    await openReference(reference)
   }
 
   //----------------------------------------------------------------------------------------------
-  //  handleRemove — deletes a saved video, then re-reads its saved state (on Android the
-  //  user can decline the system delete confirmation)
-  //  Params:  rf_desc — the video name
+  //  openReference — opens a saved reference: a video in the Player, a PDF in the phone's
+  //  PDF viewer (shows a row message when no viewer can open it)
+  //  Params:  reference — the saved catalogue entry
   //----------------------------------------------------------------------------------------------
-  async function handleRemove(rf_desc: string): Promise<void> {
+  async function openReference(reference: table_Reference): Promise<void> {
+    const { rf_desc, rf_type } = reference
+    if (rf_type === 'youtube') {
+      openPlayer(rf_desc)
+      return
+    }
     try {
-      await removeSavedVideo(rf_desc)
+      await openSavedPdf(rf_desc)
     } catch (error) {
-      console.error('Saved video could not be removed: ' + (error as Error).message)
+      console.error('PDF could not be opened: ' + (error as Error).message)
+      setErrorByDesc(prev => ({ ...prev, [rf_desc]: PDF_OPEN_FAILED_MESSAGE }))
+    }
+  }
+
+  //----------------------------------------------------------------------------------------------
+  //  handleRemove — deletes a saved video or PDF, then re-reads saved state (for an Android
+  //  video the user can decline the system delete confirmation)
+  //  Params:  reference — the catalogue entry
+  //----------------------------------------------------------------------------------------------
+  async function handleRemove(reference: table_Reference): Promise<void> {
+    try {
+      await removeSavedReference(reference)
+    } catch (error) {
+      console.error('Saved file could not be removed: ' + (error as Error).message)
     }
     await refreshSaved()
   }
 
-  const rows = VIDEOS.map(video => ({
-    video,
-    isSaved: savedByDesc[video.rf_desc] ?? false,
-    progress: progressByDesc[video.rf_desc] ?? null,
-    errorMessage: errorByDesc[video.rf_desc] ?? null
+  const whoGroups = authorGroups(REFERENCES).map(group => ({
+    rf_who: group.rf_who,
+    wh_title: group.wh_title,
+    rows: group.references.map(reference => ({
+      reference,
+      isSaved: savedByDesc[reference.rf_desc] ?? false,
+      progress: progressByDesc[reference.rf_desc] ?? null,
+      errorMessage: errorByDesc[reference.rf_desc] ?? null
+    }))
   }))
   const installedVersion = appVersion()
   const showUpdateBanner = latestVersion !== null && isNewerVersion(latestVersion, installedVersion)
@@ -122,20 +152,48 @@ export default function VideosScreen() {
   return (
     <ScrollView contentContainerStyle={styles.list}>
       {showUpdateBanner && <UpdateBanner latestVersion={bannerVersion} onPress={openUpdate} />}
-      {rows.map(row => (
-        <VideoRow
-          key={row.video.rf_desc}
-          video={row.video}
-          isSaved={row.isSaved}
-          progress={row.progress}
-          errorMessage={row.errorMessage}
-          onPress={() => handlePress(row.video)}
-          onRemove={() => handleRemove(row.video.rf_desc)}
-        />
+      {whoGroups.map(group => (
+        <ListBox key={group.rf_who} heading={group.wh_title}>
+          {group.rows.map(row => (
+            <ReferenceRow
+              key={row.reference.rf_desc}
+              reference={row.reference}
+              isSaved={row.isSaved}
+              progress={row.progress}
+              errorMessage={row.errorMessage}
+              onPress={() => handlePress(row.reference)}
+              onRemove={() => handleRemove(row.reference)}
+            />
+          ))}
+        </ListBox>
       ))}
       <Text style={styles.version}>{versionText}</Text>
     </ScrollView>
   )
+}
+
+//----------------------------------------------------------------------------------------------
+//  authorGroups — the catalogue grouped by author
+//  Params:  references — the catalogue, in its own order
+//  Returns: one group per rf_who, A–Z by wh_title (the rf_who itself when it is not in WHO),
+//           each holding its references in catalogue order
+//----------------------------------------------------------------------------------------------
+function authorGroups(
+  references: table_Reference[]
+): { rf_who: string; wh_title: string; references: table_Reference[] }[] {
+  const groups: { rf_who: string; wh_title: string; references: table_Reference[] }[] = []
+  for (const reference of references) {
+    const group = groups.find(g => g.rf_who === reference.rf_who)
+    if (group) {
+      group.references.push(reference)
+      continue
+    }
+    const who = WHO.find(w => w.wh_who === reference.rf_who)
+    const wh_title = who?.wh_title ?? reference.rf_who
+    groups.push({ rf_who: reference.rf_who, wh_title, references: [reference] })
+  }
+  groups.sort((a, b) => a.wh_title.localeCompare(b.wh_title))
+  return groups
 }
 
 //----------------------------------------------------------------------------------------------
@@ -166,6 +224,6 @@ function withoutKey<T>(map: Record<string, T>, key: string): Record<string, T> {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, gap: 10 },
-  version: { color: '#9ca3af', fontSize: 12, textAlign: 'center', marginTop: 12 }
+  list: { padding: 16, gap: 12 },
+  version: { color: '#9ca3af', fontFamily: APP_FONTS.regular, fontSize: 12, textAlign: 'center', marginTop: 12 }
 })

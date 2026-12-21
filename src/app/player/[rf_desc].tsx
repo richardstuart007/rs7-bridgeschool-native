@@ -10,6 +10,9 @@
 //    Plays the saved copy only — never streams from R2. If it has gone (e.g. deleted outside
 //    the app), a message is shown instead. The saved copy's address is looked up first, then
 //    SavedVideoView creates the player for it.
+//
+//  3) CHANGE HISTORY
+//    2026-12-22 — savedVideoUri now imported from savedReferences (was savedVideos)
 //==============================================================================================
 
 import { useEffect, useState } from 'react'
@@ -17,7 +20,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useVideoPlayer, VideoView } from 'expo-video'
 
-import { savedVideoUri } from '@/savedVideos'
+import { savedVideoUri } from '@/savedReferences'
 
 export default function PlayerScreen() {
   const { rf_desc } = useLocalSearchParams<{ rf_desc: string }>()
