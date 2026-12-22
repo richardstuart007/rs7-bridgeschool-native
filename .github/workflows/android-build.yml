@@ -10,8 +10,8 @@
 #                  https://github.com/richardstuart007/rs7-bridgeschool-native/releases/download/test/rs7BridgeSchool-test.apk
 #                release: publish GitHub release v<app.json expo.version> with rs7BridgeSchool.apk,
 #                  marked Latest (the dashboard's fixed link)
-#      profile — eas.json build profile: preview (standalone APK) or development (needs the PC
-#                dev server); a release must use preview
+#      profile — eas.json build profile: preview (the real app, installs over the GitHub APK) or
+#                test ("rs7 Bridge School (test)", installs alongside it); a release must use preview
 #
 #  2) NOTES
 #    Needs the repo secret EXPO_TOKEN (an Expo access token). The signing key and the build number
@@ -22,6 +22,7 @@
 #  3) CHANGE HISTORY
 #    2026-12-22 — new: manual Android build, test link and releases on GitHub
 #    2026-12-22 — run-name shows purpose and profile in the runs list (read by #nativestatus)
+#    2026-12-22 — profiles preview | test (was preview | development), as rs7-bridgequiz-native
 #==============================================================================================
 
 name: Android build
@@ -38,7 +39,7 @@ on:
       profile:
         description: 'eas.json build profile (a release must be preview)'
         type: choice
-        options: [preview, development]
+        options: [preview, test]
         default: preview
 
 permissions:

@@ -4,12 +4,19 @@
 //    catalogue.
 //
 //    R2_BASE_URL  — public Cloudflare R2 bucket address; each video's rf_link is appended to it
-//    SAVED_FOLDER — name of the folder saved videos are kept in on the phone
+//    TEST_BUILD   — true in the test build ("rs7 Bridge School (test)": eas.json's `test`
+//                   profile sets EXPO_PUBLIC_DISTRIBUTION='test'; app.config.ts gives it its own
+//                   package, so it installs alongside the real app) and when running locally
+//                   from the PC (__DEV__, always false in a built APK)
+//    SAVED_FOLDER — name of the folder saved videos are kept in on the phone; the test build
+//                   has its own (it is a separate app to Android and can't see the real app's)
 //    REFERENCES   — the catalogue of videos and PDFs, fixed values edited here by hand;
 //                   rf_desc must be unique (it is the saved file name)
 //    WHO          — the authors (twh_who) of the catalogue, giving each rf_who its heading
 //    RF_TYPE_LABELS — the label shown on a row for its rf_type: 'Video' or 'PDF'
 //    APP_BAR_COLOR  — dark emerald green: ListBox's outline (copied from rs7-bridgequiz-native)
+//    APP_BAR_TEST_COLOR — dark red: the top bar in the test build (TEST_BUILD), so it can't be
+//                     mistaken for the real app (same value as rs7-bridgequiz-native)
 //    AUTHOR_COLOR   — clearer dark green: the author name heading a ListBox
 //    APP_PALE_COLOR — pale green: ListBox's background
 //    ROW_COLOR      — butter yellow: a row in a ListBox (text is black)
@@ -28,13 +35,17 @@
 //  3) CHANGE HISTORY
 //    2026-12-22 — VIDEOS renamed REFERENCES, each row adds rf_type and rf_who; 4 Gavin Wolpert
 //                 PDFs added; WHO, RF_TYPE_LABELS, the ListBox/row colours and APP_FONTS added
+//    2026-12-22 — TEST_BUILD and APP_BAR_TEST_COLOR added; SAVED_FOLDER is rs7BridgeSchool-test
+//                 in the test build (copied from rs7-bridgequiz-native)
 //==============================================================================================
 
 import type { table_Reference, table_Who } from '@/types'
 
 export const R2_BASE_URL = 'https://pub-13d8924a0e08436b9490bcbee03bb453.r2.dev'
 
-export const SAVED_FOLDER = 'rs7BridgeSchool'
+export const TEST_BUILD = __DEV__ || process.env.EXPO_PUBLIC_DISTRIBUTION === 'test'
+
+export const SAVED_FOLDER = TEST_BUILD ? 'rs7BridgeSchool-test' : 'rs7BridgeSchool'
 
 export const ANDROID_APK_URL =
   'https://github.com/richardstuart007/rs7-bridgeschool-native/releases/latest/download/rs7BridgeSchool.apk'
@@ -43,6 +54,7 @@ export const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/richardstuart007/rs7-bridgeschool-native/releases/latest'
 
 export const APP_BAR_COLOR = '#1F4D3A'
+export const APP_BAR_TEST_COLOR = '#8B1E1E'
 export const AUTHOR_COLOR = '#166534'
 export const APP_PALE_COLOR = '#E3EDE6'
 export const ROW_COLOR = '#FFF4CC'

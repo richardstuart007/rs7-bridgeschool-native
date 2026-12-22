@@ -1,6 +1,6 @@
 {
   "name": "rs7-bridgeschool-native",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/source-sans-3": "^0.4.2",
@@ -45,6 +45,7 @@
     "web": "expo start --web",
     "build:android": "npx eas-cli@latest build --profile preview --platform android",
     "build:android:dev": "npx eas-cli@latest build --profile development --platform android",
+    "build:android:test": "npx eas-cli@latest build --profile test --platform android",
     "release:android": "node scripts/releaseAndroid.mjs"
   },
   "private": true

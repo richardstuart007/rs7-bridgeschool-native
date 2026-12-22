@@ -12,8 +12,8 @@
 //    files can be deleted outside the app.
 //    State maps are keyed by rf_desc (unique per catalogue rule), so several downloads can run
 //    at once. Download never opens the file.
-//    The newer-release check runs once when the screen first mounts (Android only); any
-//    failure simply means no banner.
+//    The newer-release check runs once when the screen first mounts (Android only, never in the
+//    test build or when running from the PC — TEST_BUILD); any failure simply means no banner.
 //    An rf_who missing from WHO still gets its own group, headed with the rf_who itself, so
 //    a catalogue row is never hidden.
 //
@@ -23,6 +23,7 @@
 //                 of ReferenceRows; a PDF opens in the phone's PDF viewer
 //    2026-12-22 — row buttons: handlePress → handleDownload (download only, never opens) and
 //                 handleOpen (Play / Open); download-failed message no longer says "tap to retry"
+//    2026-12-22 — no release check or update banner in the test build (TEST_BUILD)
 //==============================================================================================
 
 import { useCallback, useEffect, useState } from 'react'
@@ -33,7 +34,7 @@ import ListBox from '@/components/ListBox'
 import ReferenceRow from '@/components/ReferenceRow'
 import UpdateBanner from '@/components/UpdateBanner'
 import { appVersion, isNewerVersion, latestReleaseVersion } from '@/appVersion'
-import { APP_FONTS, REFERENCES, WHO } from '@/constants'
+import { APP_FONTS, REFERENCES, TEST_BUILD, WHO } from '@/constants'
 import { downloadReference, isReferenceSaved, openSavedPdf, removeSavedReference } from '@/savedReferences'
 import type { table_Reference } from '@/types'
 
@@ -48,7 +49,7 @@ export default function ReferencesScreen() {
 
   useEffect(() => {
     async function checkForUpdate() {
-      if (Platform.OS !== 'android') return
+      if (Platform.OS !== 'android' || TEST_BUILD) return
       const version = await latestReleaseVersion()
       setLatestVersion(version)
     }
