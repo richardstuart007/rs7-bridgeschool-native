@@ -3,9 +3,10 @@
 //    ReferenceRow — one video or PDF in an author's ListBox: a butter-yellow card (the look of
 //    rs7-bridgequiz-native's ListRow) with two lines.
 //      Line 1: the name, with its type (Video / PDF) on the right.
-//      Line 2: the actions, on the right — a green Download button when not saved; Play (video)
-//              or Open (PDF) then a red Remove when saved. While downloading, a progress bar
-//              and "Downloading 42%" instead; an error message shows on the left of the buttons.
+//      Line 2: the actions — a green Download button on the right when not saved; when saved,
+//              a green Play (video) or Open (PDF) on the left and a red Remove on the right.
+//              While downloading, a progress bar and "Downloading 42%" instead; an error
+//              message shows in the space between / beside the buttons.
 //
 //    Parameters:
 //      reference    — the catalogue entry; rf_desc is the name, rf_type picks Video / PDF
@@ -28,6 +29,8 @@
 //    2026-12-22 — two lines: name + type, then RowButton actions on the right (Download; Play /
 //                 Open + Remove); onPress → onDownload / onOpen; row no longer tappable; the
 //                 ⬇ / ▶ icons and the "Tap to …" text removed
+//    2026-12-23 — Play / Open is solid green (as Download) and sits on the left; Remove stays
+//                 on the right
 //==============================================================================================
 
 import { StyleSheet, Text, View } from 'react-native'
@@ -84,15 +87,15 @@ export default function ReferenceRow(props: Props) {
       )}
       {!showProgress && (
         <View style={styles.line}>
+          {showSavedButtons && (
+            <RowButton label={openLabel} color={AUTHOR_COLOR} variant='solid' onPress={onOpen} />
+          )}
           <Text style={styles.error}>{errorText}</Text>
           {showDownload && (
             <RowButton label={DOWNLOAD_LABEL} color={AUTHOR_COLOR} variant='solid' onPress={onDownload} />
           )}
           {showSavedButtons && (
-            <View style={styles.buttons}>
-              <RowButton label={openLabel} color={AUTHOR_COLOR} variant='outline' onPress={onOpen} />
-              <RowButton label={REMOVE_LABEL} color={REMOVE_COLOR} variant='solid' onPress={onRemove} />
-            </View>
+            <RowButton label={REMOVE_LABEL} color={REMOVE_COLOR} variant='solid' onPress={onRemove} />
           )}
         </View>
       )}
@@ -113,7 +116,6 @@ const styles = StyleSheet.create({
   type: { color: '#000000', fontFamily: APP_FONTS.regular, fontSize: 14 },
   status: { color: '#000000', fontFamily: APP_FONTS.regular, fontSize: 14 },
   error: { flex: 1, color: '#000000', fontFamily: APP_FONTS.regular, fontSize: 14 },
-  buttons: { flexDirection: 'row', gap: 8 },
   progressTrack: {
     flex: 1,
     height: 6,
